@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Admin Portal — Super Control Panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Firebase Compat UMD Scripts -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-primary: #0b0e14;
+            --bg-secondary: #131722;
+            --bg-card: #181c26;
+            --border-color: #2a2e39;
+            --text-main: #d1d4dc;
+            --text-muted: #787b86;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-orange: #f97316;
+            --accent-blue: #2962ff;
+            --accent-pink: #ff2d55;
+            --font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding-bottom: 30px;
+        }
+
+        .hidden { display: none !important; }
+
+        /* LOADING SCREEN */
+        #loading-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 3000;
+            color: #fff;
+            gap: 12px;
+        }
+
+        /* AUTH OVERLAY */
+        .auth-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .auth-card {
+            background: var(--bg-card);
+            padding: 30px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 380px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+        }
+
+        .auth-logo {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .auth-logo i {
+            font-size: 38px;
+            color: var(--accent-pink);
+            margin-bottom: 10px;
+        }
+
+        .auth-logo h2 { font-size: 20px; color: #fff; }
+
+        .input-group {
+            margin-bottom: 14px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: #fff;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent-pink);
+            border: none;
+            color: #fff;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .error-msg {
+            margin-top: 10px;
+            color: var(--accent-red);
+            font-size: 12px;
+            text-align: center;
+        }
+
+        /* HEADER */
+        .portal-header {
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 500;
+        }
+
+        .portal-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--accent-pink);
+        }
+
+        .btn-logout {
+            background: #2a2e39;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* CONTAINER */
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        /* TAB NAVIGATION */
+        .tab-nav {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 14px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            background: rgba(255, 45, 85, 0.15);
+            border-color: var(--accent-pink);
+            color: var(--accent-pink);
+        }
+
+        /* SEARCH BAR */
+        .search-container {
+            position: relative;
+            margin-bottom: 16px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 16px 14px 42px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .search-container i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        /* USER CARDS (Matching Screenshot Exact Model) */
+        .user-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+        }
+
+        .user-info h3 {
+            font-size: 17px;
+            color: #fff;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .user-info p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .user-password-box {
+            font-size: 11px;
+            color: var(--accent-orange);
+            background: rgba(249, 115, 22, 0.1);
+            padding: 3px 8px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-bottom: 6px;
+        }
+
+        .user-balance {
+            font-size: 20px;
+            font-weight: 800;
+            color: #eab308;
+        }
+
+        /* DEPOSIT & WITHDRAWAL CARDS */
+        .req-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .req-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            padding-bottom: 6px;
+        }
+
+        .req-title { font-size: 14px; font-weight: 700; color: #fff; }
+        .req-amount { font-size: 16px; font-weight: 800; color: var(--accent-green); }
+
+        .req-body p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .req-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn-act-approve {
+            flex: 1;
+            padding: 8px;
+            background: var(--accent-green);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .btn-act-reject {
+            flex: 1;
+            padding: 8px;
+            background: var(--accent-red);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .badge-status {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-pending { background: rgba(249, 115, 22, 0.2); color: var(--accent-orange); }
+        .status-approved, .status-paid { background: rgba(34, 197, 94, 0.2); color: var(--accent-green); }
+        .status-rejected { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+    </style>
+</head>
+<body>
+
+    <!-- LOADING SCREEN -->
+    <div id="loading-screen">
+        <i class="fa-solid fa-spinner fa-spin fa-2x" style="color: var(--accent-pink);"></i>
+        <p>Loading Admin Portal...</p>
+    </div>
+
+    <!-- AUTHENTICATION OVERLAY -->
+    <div id="auth-overlay" class="auth-overlay hidden">
+        <div class="auth-card">
+            <div class="auth-logo">
+                <i class="fa-solid fa-lock"></i>
+                <h2>Admin Portal</h2>
+            </div>
+            <form id="admin-login-form">
+                <div class="input-group">
+                    <label>Admin Email</label>
+                    <input type="email" id="admin-email" value="mmmmmmmm@gmail.com" required>
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="admin-password" value="mmmmmmmm" required>
+                </div>
+                <button type="submit" class="btn-primary">Secure Login</button>
+                <div id="login-error" class="error-msg hidden"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN CONTROL PANEL -->
+    <div id="app-container" class="hidden">
+        <!-- HEADER -->
+        <header class="portal-header">
+            <div class="portal-title">
+                <i class="fa-solid fa-lock"></i>
+                <span>Admin Portal</span>
+            </div>
+            <button id="admin-logout-btn" class="btn-logout">Logout</button>
+        </header>
+
+        <div class="container">
+            <!-- TAB SELECTION -->
+            <div class="tab-nav">
+                <button class="tab-btn active" onclick="switchTab('users-tab')">Users Control</button>
+                <button class="tab-btn" onclick="switchTab('deposits-tab')">Deposits <span id="badge-dep">0</span></button>
+                <button class="tab-btn" onclick="switchTab('withdrawals-tab')">Withdrawals <span id="badge-wd">0</span></button>
+            </div>
+
+            <!-- SECTION 1: USERS CONTROL -->
+            <div id="users-tab" class="tab-section">
+                <div class="search-container">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="search-input" class="search-input" placeholder="नाम वा UID वा इमेल खोज्नुहोस्..." onkeyup="filterUsers()">
+                </div>
+
+                <div id="users-list-container">
+                    <!-- User cards populated dynamically -->
+                </div>
+            </div>
+
+            <!-- SECTION 2: DEPOSIT REQUESTS -->
+            <div id="deposits-tab" class="tab-section hidden">
+                <h3 style="margin-bottom: 12px; color: #fff;">Pending & Recent Deposits</h3>
+                <div id="deposits-list-container">
+                    <!-- Deposit cards populated dynamically -->
+                </div>
+            </div>
+
+            <!-- SECTION 3: WITHDRAWAL REQUESTS -->
+            <div id="withdrawals-tab" class="tab-section hidden">
+                <h3 style="margin-bottom: 12px; color: #fff;">Withdrawal Requests</h3>
+                <div id="withdrawals-list-container">
+                    <!-- Withdrawal cards populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE COMPAT & LOGIC -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCxADbw9ZmSHzfoNdt2eJLqBjYFaj3xJ7w",
+            authDomain: "trading-ca98c.firebaseapp.com",
+            projectId: "trading-ca98c",
+            storageBucket: "trading-ca98c.firebasestorage.app",
+            messagingSenderId: "62562061669",
+            appId: "1:62062061669:web:0e6763b05e6ebb6aa3658c",
+            measurementId: "G-945BEYMN47"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        const loadingScreen = document.getElementById('loading-screen');
+        const authOverlay = document.getElementById('auth-overlay');
+        const appContainer = document.getElementById('app-container');
+
+        let allUsers = [];
+
+        let safetyTimer = setTimeout(() => {
+            loadingScreen.classList.add('hidden');
+        }, 3000);
+
+        // AUTH GUARD
+        auth.onAuthStateChanged(async (user) => {
+            clearTimeout(safetyTimer);
+            loadingScreen.classList.add('hidden');
+            if (user && user.email === 'mmmmmmmm@gmail.com') {
+                authOverlay.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+                loadAllPortalData();
+            } else {
+                if (user) await auth.signOut();
+                authOverlay.classList.remove('hidden');
+                appContainer.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('admin-email').value;
+            const password = document.getElementById('admin-password').value;
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+            } catch (err) {
+                document.getElementById('login-error').innerText = err.message;
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('admin-logout-btn').addEventListener('click', () => auth.signOut());
+
+        // TAB SWITCHING
+        window.switchTab = function(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            
+            event.currentTarget.classList.add('active');
+            document.getElementById(tabId).classList.remove('hidden');
+        };
+
+        function loadAllPortalData() {
+            loadUsersCards();
+            loadDepositsList();
+            loadWithdrawalsList();
+        }
+
+        // 1. FETCH AND RENDER USER CARDS WITH PASSWORD
+        async function loadUsersCards() {
+            try {
+                const walletSnap = await db.collection("wallets").get();
+                let usersMap = {};
+                try {
+                    const usersSnap = await db.collection("users").get();
+                    usersSnap.forEach(doc => {
+                        usersMap[doc.id] = doc.data();
+                    });
+                } catch(e) {}
+
+                allUsers = [];
+                walletSnap.forEach(doc => {
+                    const data = doc.data();
+                    const uid = doc.id;
+                    const uData = usersMap[uid] || {};
+                    
+                    allUsers.push({
+                        uid: uid,
+                        name: uData.name || data.name || uData.displayName || uid.substring(0,6),
+                        email: data.email || uData.email || 'No Email',
+                        password: uData.plainPassword || uData.password || data.plainPassword || '••••••••',
+                        balance: data.realBalance || 0
+                    });
+                });
+
+                renderUserCards(allUsers);
+            } catch (err) {
+                console.error("Users fetch error:", err);
+            }
+        }
+
+        function renderUserCards(users) {
+            const container = document.getElementById('users-list-container');
+            container.innerHTML = '';
+
+            if (users.length === 0) {
+                container.innerHTML = `<p style="text-align:center; color:var(--text-muted);">कुनै प्रयोगकर्ता भेटिएन</p>`;
+                return;
+            }
+
+            users.forEach(u => {
+                const card = document.createElement('div');
+                card.className = 'user-card';
+                card.innerHTML = `
+                    <div class="user-info">
+                        <h3>${u.name}</h3>
+                        <p>इमेल: ${u.email}</p>
+                        <div class="user-password-box"><i class="fa-solid fa-key"></i> Pass: ${u.password}</div>
+                        <div class="user-balance" id="bal-${u.uid}">${u.balance.toLocaleString()} NPR</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.filterUsers = function() {
+            const query = document.getElementById('search-input').value.toLowerCase();
+            const filtered = allUsers.filter(u => 
+                u.name.toLowerCase().includes(query) || 
+                u.email.toLowerCase().includes(query) || 
+                u.uid.toLowerCase().includes(query)
+            );
+            renderUserCards(filtered);
+        };
+
+        // 2. LOAD DEPOSIT REQUESTS
+        async function loadDepositsList() {
+            try {
+                const snap = await db.collection("deposit_requests").get();
+                const container = document.getElementById('deposits-list-container');
+                container.innerHTML = '';
+
+                let pendingCount = 0;
+                let docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                docs.sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+                docs.forEach(d => {
+                    const status = (d.status || 'PENDING').toUpperCase();
+                    if (status === 'PENDING') pendingCount++;
+
+                    const card = document.createElement('div');
+                    card.className = 'req-card';
+                    card.innerHTML = `
+                        <div class="req-header">
+                            <span class="req-title">${d.userEmail || d.userId}</span>
+                            <span class="req-amount">रु. ${(d.amount || 0).toLocaleString()}</span>
+                        </div>
+                        <div class="req-body">
+                            <p><strong>Method:</strong> ${d.method || 'N/A'} | <strong>Sender:</strong> ${d.senderMobile || 'N/A'}</p>
+                            <p><strong>TXN ID:</strong> ${d.trxId || d.transactionId || 'N/A'}</p>
+                            <p><strong>Status:</strong> <span class="badge-status status-${status.toLowerCase()}">${status}</span></p>
+                        </div>
+                        ${status === 'PENDING' ? `
+                            <div class="req-actions">
+                                <button class="btn-act-approve" onclick="processDeposit('${d.id}', '${d.userId}', ${d.amount}, 'APPROVED')">Approve</button>
+                                <button class="btn-act-reject" onclick="processDeposit('${d.id}', '${d.userId}', ${d.amount}, 'REJECTED')">Reject</button>
+                            </div>
+                        ` : ''}
+                    `;
+                    container.appendChild(card);
+                });
+
+                document.getElementById('badge-dep').innerText = pendingCount;
+            } catch (err) { console.error(err); }
+        }
+
+        window.processDeposit = async function(reqId, userId, amount, status) {
+            if (!confirm(`Deposit ${status} गर्न निश्चित हुनुहुन्छ?`)) return;
+            try {
+                await db.collection("deposit_requests").doc(reqId).update({ status: status });
+                if (status === 'APPROVED' && userId) {
+                    const walletRef = db.collection("wallets").doc(userId);
+                    await db.runTransaction(async (transaction) => {
+                        const doc = await transaction.get(walletRef);
+                        const curBal = doc.exists ? (doc.data().realBalance || 0) : 0;
+                        transaction.set(walletRef, { realBalance: curBal + amount }, { merge: true });
+                    });
+                }
+                alert(`Deposit Request ${status}!`);
+                loadAllPortalData();
+            } catch (err) { alert("Error: " + err.message); }
+        };
+
+        // 3. LOAD WITHDRAWAL REQUESTS
+        async function loadWithdrawalsList() {
+            try {
+                const snap = await db.collection("withdrawalRequests").get();
+                const container = document.getElementById('withdrawals-list-container');
+                container.innerHTML = '';
+
+                let pendingCount = 0;
+                let docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                docs.sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+                docs.forEach(w => {
+                    const status = (w.status || 'PENDING').toUpperCase();
+                    if (status === 'PENDING') pendingCount++;
+
+                    const card = document.createElement('div');
+                    card.className = 'req-card';
+                    card.innerHTML = `
+                        <div class="req-header">
+                            <span class="req-title">${w.userEmail || w.userUid}</span>
+                            <span class="req-amount" style="color:var(--accent-orange);">रु. ${(w.amount || 0).toLocaleString()}</span>
+                        </div>
+                        <div class="req-body">
+                            <p><strong>Country:</strong> ${w.country || 'NP'} | <strong>Method:</strong> ${(w.method || '').toUpperCase()}</p>
+                            <p><strong>Details:</strong> ${w.accountDetails || 'N/A'}</p>
+                            <p><strong>Status:</strong> <span class="badge-status status-${status.toLowerCase()}">${status}</span></p>
+                        </div>
+                        ${status === 'PENDING' ? `
+                            <div class="req-actions">
+                                <button class="btn-act-approve" onclick="processWithdrawal('${w.id}', '${w.userUid}', ${w.amount}, 'PAID')">Mark Paid</button>
+                                <button class="btn-act-reject" onclick="processWithdrawal('${w.id}', '${w.userUid}', ${w.amount}, 'REJECTED')">Reject & Refund</button>
+                            </div>
+                        ` : ''}
+                    `;
+                    container.appendChild(card);
+                });
+
+                document.getElementById('badge-wd').innerText = pendingCount;
+            } catch (err) { console.error(err); }
+        }
+
+        window.processWithdrawal = async function(reqId, userUid, amount, status) {
+            if (!confirm(`Withdrawal ${status} गर्न निश्चित हुनुहुन्छ?`)) return;
+            try {
+                await db.collection("withdrawalRequests").doc(reqId).update({ status: status });
+                
+                // If rejected, refund the amount back to user's wallet
+                if (status === 'REJECTED' && userUid) {
+                    const walletRef = db.collection("wallets").doc(userUid);
+                    await db.runTransaction(async (transaction) => {
+                        const doc = await transaction.get(walletRef);
+                        const curBal = doc.exists ? (doc.data().realBalance || 0) : 0;
+                        transaction.set(walletRef, { realBalance: curBal + amount }, { merge: true });
+                    });
+                    alert(`Withdrawal Request Rejected र रु. ${amount} युजरको वालेटमा फिर्ता भयो!`);
+                } else {
+                    alert(`Withdrawal Request marked as ${status}!`);
+                }
+
+                loadAllPortalData();
+            } catch (err) { alert("Error: " + err.message); }
+        };
+    </script>
+</body>
+</html>
